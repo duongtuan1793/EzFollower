@@ -37,4 +37,5 @@ public class EzFollowerSettings : ISettings
     public RangeNode<int> StopFollowRange { get; set; } = new RangeNode<int>(40, 10, 200);
     public RangeNode<int> PortalRemain { get; set; } = new RangeNode<int>(5, 1, 5);
     public RangeNode<int> PortalDelay { get; set; } = new RangeNode<int>(3, 1, 10);
+    public HotkeyNode CustomFunction { get; set; } = new HotkeyNode(Keys.F6);
 }

@@ -161,11 +161,10 @@ public class EzFollower : BaseSettingsPlugin<EzFollowerSettings>
                 if (isHideout)
                 {
                     var leaderZone = GetLeaderZoneFromPartyUI();
-                    // leaderZone empty now
-                    // if (!string.IsNullOrEmpty(leaderZone) && !IsLeaderInExcludeZone(leaderZone)){
-                    if (true)
+
+                    if (string.IsNullOrEmpty(leaderZone) || !IsLeaderInExcludeZone(leaderZone))
                     {
-                        var portals = FindAllPortals();
+                        var portals = FindPortals();
                         if (portals.Count <= Settings.PortalRemain && portals.Count > 0)
                         {
                             if (portalDelayTime == 0)
@@ -191,20 +190,21 @@ public class EzFollower : BaseSettingsPlugin<EzFollowerSettings>
                 }
                 else
                 {
-                    var portals = FindAllPortals();
-                    if (portals.Count > 0)
+                    var transition = FindNearestTransition(playerGridPos);
+                    if (transition != null)
                     {
-                        var portalGridPos = new Vector2(portals[0].GridPosNum.X, portals[0].GridPosNum.Y);
-                        var distance = Vector2.Distance(playerGridPos, portalGridPos);
+                        var transitionGridPos = new Vector2(transition.GridPosNum.X, transition.GridPosNum.Y);
+                        var distance = Vector2.Distance(playerGridPos, transitionGridPos);
 
                         if (distance < 30)
                         {
-                            FollowTarget(new Vector2i((int)playerGridPos.X, (int)playerGridPos.Y), new Vector2i((int)portals[0].GridPosNum.X, (int)portals[0].GridPosNum.Y), ClickMode.Left);
+                            FollowTarget(new Vector2i((int)playerGridPos.X, (int)playerGridPos.Y), new Vector2i((int)transition.GridPosNum.X, (int)transition.GridPosNum.Y), ClickMode.Left);
                         }
                         else
                         {
-                            FollowTarget(new Vector2i((int)playerGridPos.X, (int)playerGridPos.Y), new Vector2i((int)portals[0].GridPosNum.X, (int)portals[0].GridPosNum.Y), ClickMode.MoveKey);
+                            FollowTarget(new Vector2i((int)playerGridPos.X, (int)playerGridPos.Y), new Vector2i((int)transition.GridPosNum.X, (int)transition.GridPosNum.Y), ClickMode.MoveKey);
                         }
+
                     }
                 }
 
@@ -325,6 +325,15 @@ public class EzFollower : BaseSettingsPlugin<EzFollowerSettings>
         if (Settings.StartKey.PressedOnce())
         {
             Settings.Run.Value = new ToggleNode(!Settings.Run);
+        }
+        if (Settings.CustomFunction.PressedOnce())
+        {
+            foreach (var entity in GameController.EntityListWrapper.OnlyValidEntities)
+            {
+                if (!entity.IsTargetable)
+                    continue;
+                LogMessage($"{entity.Type} : {entity.Path}");
+            }
         }
         return null;
     }
@@ -520,7 +529,7 @@ public class EzFollower : BaseSettingsPlugin<EzFollowerSettings>
         return null;
     }
 
-    private List<Entity> FindAllPortals()
+    private List<Entity> FindPortals()
     {
         var result = new List<Entity>();
         foreach (var entity in GameController.EntityListWrapper.OnlyValidEntities)
@@ -534,6 +543,41 @@ public class EzFollower : BaseSettingsPlugin<EzFollowerSettings>
             }
         }
         return result;
+    }
+
+    private Entity? FindNearestTransition(Vector2 playerGridPos)
+    {
+        Entity closestTransition = null;
+        float minDistance = float.MaxValue;
+        foreach (var entity in GameController.EntityListWrapper.OnlyValidEntities)
+        {
+            if (!entity.IsTargetable) continue;
+
+            var isPortal = entity.Type == EntityType.TownPortal || entity.Type == EntityType.Portal || IsLeagueMechanicPortal(entity);
+            var isTransition = entity.Type == EntityType.AreaTransition;
+
+            if (!isPortal && !isTransition) continue;
+
+            var transitionGridPos = new Vector2(entity.GridPosNum.X, entity.GridPosNum.Y);
+            var distanceToPlayer = Vector2.Distance(playerGridPos, transitionGridPos);
+
+            if (distanceToPlayer < minDistance)
+            {
+                minDistance = distanceToPlayer;
+                closestTransition = entity;
+            }
+        }
+
+        return closestTransition;
+    }
+
+    private bool IsLeagueMechanicPortal(Entity entity)
+    {
+        var path = entity.Path;
+        if (string.IsNullOrEmpty(path)) return false;
+
+        return path.Contains("SekhemaPortal")             // Mirage return
+            || path.Contains("Faridun/DjinnPortal");      // Mirage enter
     }
 
     private Vector2 GetPlayerGridPos()
